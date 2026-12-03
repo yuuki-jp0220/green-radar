@@ -21,15 +21,142 @@ main{max-width:760px;margin:auto;padding:14px;display:grid;gap:12px}.panel{backg
 <section class="panel"><div class="panelhead"><span>04 / EVENT LOG</span><span id="logcount">00</span></div><div class="log" id="log">[SYSTEM] GREEN RADAR initialized.\n[SYSTEM] センサー起動待ち。</div></section>
 </main><footer>NO DISTANCE MEASUREMENT · RSSI IS SIGNAL STRENGTH ONLY</footer>
 <script>
-(()=>{const $=id=>document.getElementById(id),canvas=$('radar'),ctx=canvas.getContext('2d');let running=false,watchId=null,angle=0,logCount=0,raf=null;const btDevices=[];const C=360,R=318;
-function log(s){$('log').textContent='['+new Date().toLocaleTimeString('ja-JP')+'] '+s+'\\n'+$('log').textContent;logCount++;$('logcount').textContent=String(logCount).padStart(2,'0')}
-function draw(){ctx.clearRect(0,0,720,720);let bg=ctx.createRadialGradient(C,C,10,C,C,R);bg.addColorStop(0,'#0b2a15');bg.addColorStop(1,'#020b05');ctx.fillStyle=bg;ctx.beginPath();ctx.arc(C,C,R,0,Math.PI*2);ctx.fill();ctx.save();ctx.beginPath();ctx.arc(C,C,R,0,Math.PI*2);ctx.clip();ctx.strokeStyle='rgba(75,255,125,.32)';ctx.lineWidth=1.5;for(let i=1;i<=4;i++){ctx.beginPath();ctx.arc(C,C,R*i/4,0,Math.PI*2);ctx.stroke()}for(let d=0;d<360;d+=15){let a=d*Math.PI/180;ctx.beginPath();ctx.moveTo(C+Math.cos(a)*18,C+Math.sin(a)*18);ctx.lineTo(C+Math.cos(a)*R,C+Math.sin(a)*R);ctx.strokeStyle=d%45===0?'rgba(75,255,125,.27)':'rgba(75,255,125,.10)';ctx.stroke()}let a=angle*Math.PI/180,grad=ctx.createRadialGradient(C,C,0,C,C,R);grad.addColorStop(0,'rgba(65,255,120,.02)');grad.addColorStop(1,'rgba(65,255,120,.26)');ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(C,C);ctx.arc(C,C,R,a-.42,a);ctx.closePath();ctx.fill();ctx.strokeStyle='#62ff91';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(C,C);ctx.lineTo(C+Math.cos(a)*R,C+Math.sin(a)*R);ctx.stroke();
-// Symbolic Bluetooth marks only; distance and direction are not available.
-btDevices.forEach((d,i)=>{let a=i*2.399+.7,rr=R*(.28+(i%3)*.16),x=C+Math.cos(a)*rr,y=C+Math.sin(a)*rr;ctx.fillStyle=d.rssi==null?'#aaffc0':(d.rssi>=-60?'#aaffc0':d.rssi>=-80?'#ffe58a':'#ff9b76');ctx.shadowColor='#54ff87';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='#54ff87';ctx.beginPath();ctx.arc(x,y,17,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#baffc9';ctx.font='bold 12px monospace';ctx.textAlign='left';ctx.fillText('BT'+(i+1),x+13,y-9)});ctx.restore();ctx.strokeStyle='#4dff80';ctx.lineWidth=3;ctx.beginPath();ctx.arc(C,C,R,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#baffc9';ctx.font='bold 18px monospace';ctx.textAlign='center';[['N',C,28],['S',C,710],['W',28,C+6],['E',692,C+6]].forEach(v=>ctx.fillText(v[0],v[1],v[2]));ctx.fillStyle='#6bba80';ctx.font='12px monospace';ctx.fillText('ILLUSTRATIVE RETURNS',C,C+R+26);if(running){angle=(angle+.65)%360;$('sweep').textContent='ACTIVE'}else $('sweep').textContent='待機中';raf=requestAnimationFrame(draw)}
-function orientation(e){let h=typeof e.webkitCompassHeading==='number'?e.webkitCompassHeading:(e.alpha!==null&&e.absolute?(360-e.alpha+360)%360:null);if(h===null||!Number.isFinite(h))return;h=(h+360)%360;$('heading').textContent=Math.round(h)+'°';$('compass').textContent=Math.round(h)+'°';$('compassBig').textContent=Math.round(h)+'°';$('compassDirection').textContent=directionName(h);$('compassRing').style.transform='rotate('+(-h)+'deg')}
-function directionName(h){return ['北','北北東','北東','東北東','東','東南東','南東','南南東','南','南南西','南西','西南西','西','西北西','北西','北北西'][Math.round(h/22.5)%16]}
-function motion(e){let a=e.accelerationIncludingGravity||e.acceleration;if(a){let n=Math.sqrt((a.x||0)**2+(a.y||0)**2+(a.z||0)**2);$('motion').textContent=n.toFixed(1)+' m/s²'}}
-function start(){if(running)return;running=true;$('state').textContent='SCANNING';log('センサー起動要求。');if(navigator.geolocation){$('gpsstate').textContent='GPS: REQUESTING';watchId=navigator.geolocation.watchPosition(p=>{let c=p.coords;$('lat').textContent=c.latitude.toFixed(5);$('lon').textContent=c.longitude.toFixed(5);$('alt').textContent=c.altitude==null?'---':Math.round(c.altitude)+' m';$('speed').textContent=c.speed==null?'---':(c.speed*3.6).toFixed(1)+' km/h';$('gpsstate').textContent='GPS: ON'},e=>{$('gpsstate').textContent='GPS: ERROR';log('位置情報を取得できません: '+e.message)},{enableHighAccuracy:true,maximumAge:2000,timeout:12000})}else log('位置情報未対応。');if(typeof DeviceOrientationEvent!=='undefined'){let req=DeviceOrientationEvent.requestPermission;if(typeof req==='function'){req.call(DeviceOrientationEvent).then(v=>{if(v==='granted'){addEventListener('deviceorientation',orientation);addEventListener('deviceorientationabsolute',orientation);log('方位センサー許可。')}else log('方位センサーが許可されませんでした。')}).catch(()=>log('方位センサー許可エラー。'))}else{addEventListener('deviceorientation',orientation);addEventListener('deviceorientationabsolute',orientation);log('方位センサーを待機。')}}else log('方位センサー未対応。');if(typeof DeviceMotionEvent!=='undefined')addEventListener('devicemotion',motion)}
-function stop(){running=false;$('state').textContent='STANDBY';if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}removeEventListener('deviceorientation',orientation);removeEventListener('deviceorientationabsolute',orientation);removeEventListener('devicemotion',motion);$('gpsstate').textContent='GPS: OFF';log('センサー停止。')}
-function signalLabel(rssi){if(rssi>=-60)return '強い・近い傾向';if(rssi>=-80)return '中程度';return '弱い・遠い傾向'}function updateBtRow(d){if(!d.row)return;d.row.textContent='● '+d.name+' · '+(d.rssi==null?'RSSI: 未取得':'RSSI: '+d.rssi+' dBm / '+signalLabel(d.rssi))}async function scanBluetooth(){if(!('bluetooth' in navigator)){log('このブラウザはWeb Bluetooth非対応です。');$('btDevices').textContent='Bluetooth: このブラウザでは利用できません';return}try{log('Bluetooth機器の選択画面を開きます。');const device=await navigator.bluetooth.requestDevice({acceptAllDevices:true});let d=btDevices.find(x=>x.id===device.id);if(!d){d={id:device.id,name:device.name||'名称不明',rssi:null,row:null};btDevices.push(d);if(btDevices.length===1)$('btDevices').textContent='';d.row=document.createElement('div');d.row.className='device-item';$('btDevices').appendChild(d.row);updateBtRow(d);log('機器を選択: '+d.name)}if(typeof device.watchAdvertisements==='function'){device.addEventListener('advertisementreceived',ev=>{if(typeof ev.rssi==='number'){d.rssi=ev.rssi;updateBtRow(d);log(d.name+' 電波強度 '+ev.rssi+' dBm（距離ではありません）')}});await device.watchAdvertisements();log('広告パケットの受信を開始。RSSI対応時に電波強度を更新します。')}else{log('このブラウザは広告スキャン/RSSI取得に非対応。機器名のみ表示します。');updateBtRow(d)}device.addEventListener('gattserverdisconnected',()=>log('Bluetooth接続が切断: '+d.name))}catch(e){log('Bluetooth選択/スキャン失敗: '+(e.message||e.name))}}$('btScan').onclick=scanBluetooth;$('start').onclick=start;$('stop').onclick=stop;$('reset').onclick=()=>{angle=0;['heading','compass','compassBig','motion','lat','lon','alt','speed'].forEach(id=>$(id).textContent='---');$('compassDirection').textContent='方位センサー待機中';$('compassRing').style.transform='rotate(0deg)';$('log').textContent='[SYSTEM] 表示をリセットしました。';logCount=0;$('logcount').textContent='00'};setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString('ja-JP'),500);draw();addEventListener('pagehide',()=>{if(watchId!==null)navigator.geolocation.clearWatch(watchId);if(raf)cancelAnimationFrame(raf)})})();
+(function(){
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('radar');
+const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+let running=false, watchId=null, sweepAngle=0, frameId=0, logCount=0;
+const devices=[];
+function log(message){
+  const box=$('log');
+  if(box) box.textContent='['+new Date().toLocaleTimeString('ja-JP')+'] '+message+'\n'+box.textContent;
+  logCount++; if($('logcount')) $('logcount').textContent=String(logCount).padStart(2,'0');
+}
+window.addEventListener('error',e=>log('エラー: '+(e.message||'スクリプトエラー')));
+function directionName(deg){
+  return ['北','北北東','北東','東北東','東','東南東','南東','南南東','南','南南西','南西','西南西','西','西北西','北西','北北西'][Math.round(deg/22.5)%16];
+}
+function onOrientation(e){
+  let h=null;
+  if(typeof e.webkitCompassHeading==='number') h=e.webkitCompassHeading;
+  else if(typeof e.alpha==='number' && (e.absolute===true || e.type==='deviceorientationabsolute')) h=(360-e.alpha)%360;
+  if(h===null || !Number.isFinite(h)) return;
+  h=(h+360)%360;
+  $('heading').textContent=Math.round(h)+'°';
+  $('compass').textContent=Math.round(h)+'°';
+  $('compassBig').textContent=Math.round(h)+'°';
+  $('compassDirection').textContent=directionName(h);
+  $('compassRing').style.transform='rotate('+(-h)+'deg)';
+}
+function onMotion(e){
+  const a=e.accelerationIncludingGravity||e.acceleration;
+  if(!a)return;
+  const n=Math.sqrt((a.x||0)**2+(a.y||0)**2+(a.z||0)**2);
+  $('motion').textContent=n.toFixed(1)+' m/s²';
+}
+function draw(){
+  if(!ctx){log('レーダー描画を初期化できません');return;}
+  ctx.clearRect(0,0,720,720);
+  const C=360,R=318;
+  const bg=ctx.createRadialGradient(C,C,10,C,C,R);
+  bg.addColorStop(0,'#0b2a15'); bg.addColorStop(1,'#020b05');
+  ctx.fillStyle=bg;ctx.beginPath();ctx.arc(C,C,R,0,Math.PI*2);ctx.fill();
+  ctx.save();ctx.beginPath();ctx.arc(C,C,R,0,Math.PI*2);ctx.clip();
+  ctx.strokeStyle='rgba(75,255,125,.32)';ctx.lineWidth=1.5;
+  for(let i=1;i<=4;i++){ctx.beginPath();ctx.arc(C,C,R*i/4,0,Math.PI*2);ctx.stroke();}
+  for(let d=0;d<360;d+=15){
+    const a=d*Math.PI/180;ctx.beginPath();ctx.moveTo(C+Math.cos(a)*18,C+Math.sin(a)*18);ctx.lineTo(C+Math.cos(a)*R,C+Math.sin(a)*R);
+    ctx.strokeStyle=d%45===0?'rgba(75,255,125,.27)':'rgba(75,255,125,.10)';ctx.stroke();
+  }
+  const a=sweepAngle*Math.PI/180;
+  const grad=ctx.createRadialGradient(C,C,0,C,C,R);grad.addColorStop(0,'rgba(65,255,120,.02)');grad.addColorStop(1,'rgba(65,255,120,.26)');
+  ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(C,C);ctx.arc(C,C,R,a-.42,a);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#62ff91';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(C,C);ctx.lineTo(C+Math.cos(a)*R,C+Math.sin(a)*R);ctx.stroke();
+  devices.forEach((d,i)=>{
+    const p=i*2.399+.7,rr=R*(.28+(i%3)*.16),x=C+Math.cos(p)*rr,y=C+Math.sin(p)*rr;
+    ctx.fillStyle=d.rssi===null?'#aaffc0':d.rssi>=-60?'#aaffc0':d.rssi>=-80?'#ffe58a':'#ff9b76';
+    ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#54ff87';ctx.beginPath();ctx.arc(x,y,17,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#baffc9';ctx.font='bold 12px monospace';ctx.textAlign='left';ctx.fillText('BT'+(i+1),x+13,y-9);
+  });
+  ctx.restore();ctx.strokeStyle='#4dff80';ctx.lineWidth=3;ctx.beginPath();ctx.arc(C,C,R,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#baffc9';ctx.font='bold 18px monospace';ctx.textAlign='center';
+  [['N',C,28],['S',C,710],['W',28,C+6],['E',692,C+6]].forEach(v=>ctx.fillText(v[0],v[1],v[2]));
+  ctx.fillStyle='#6bba80';ctx.font='12px monospace';ctx.fillText('ILLUSTRATIVE RETURNS',C,C+R+26);
+  if(running){sweepAngle=(sweepAngle+.65)%360;$('sweep').textContent='ACTIVE';}
+  else $('sweep').textContent='待機中';
+  frameId=requestAnimationFrame(draw);
+}
+function startSensors(){
+  if(running)return;
+  running=true;$('state').textContent='SCANNING';log('センサー起動。');
+  if(navigator.geolocation){
+    $('gpsstate').textContent='GPS: REQUESTING';
+    watchId=navigator.geolocation.watchPosition(p=>{
+      const c=p.coords;
+      $('lat').textContent=c.latitude.toFixed(5);$('lon').textContent=c.longitude.toFixed(5);
+      $('alt').textContent=c.altitude===null?'---':Math.round(c.altitude)+' m';
+      $('speed').textContent=c.speed===null?'---':(c.speed*3.6).toFixed(1)+' km/h';
+      $('gpsstate').textContent='GPS: ON';
+    },e=>{$('gpsstate').textContent='GPS: ERROR';log('GPSエラー: '+e.message);},{enableHighAccuracy:true,maximumAge:2000,timeout:12000});
+  }else log('このブラウザはGPS非対応');
+  if(typeof DeviceOrientationEvent!=='undefined'){
+    const permission=DeviceOrientationEvent.requestPermission;
+    if(typeof permission==='function'){
+      permission.call(DeviceOrientationEvent).then(result=>{
+        if(result==='granted'){window.addEventListener('deviceorientation',onOrientation);window.addEventListener('deviceorientationabsolute',onOrientation);log('方位センサー許可済み');}
+        else log('方位センサーの許可が必要です');
+      }).catch(err=>log('方位センサー許可エラー: '+err.message));
+    }else{
+      window.addEventListener('deviceorientation',onOrientation);
+      window.addEventListener('deviceorientationabsolute',onOrientation);
+      log('方位センサーを待機中');
+    }
+  }else log('方位センサー非対応');
+  if(typeof DeviceMotionEvent!=='undefined')window.addEventListener('devicemotion',onMotion);
+}
+function stopSensors(){
+  running=false;$('state').textContent='STANDBY';
+  if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;}
+  window.removeEventListener('deviceorientation',onOrientation);
+  window.removeEventListener('deviceorientationabsolute',onOrientation);
+  window.removeEventListener('devicemotion',onMotion);
+  $('gpsstate').textContent='GPS: OFF';log('センサー停止');
+}
+function updateDevice(d){
+  if(d.row)d.row.textContent='● '+d.name+' · '+(d.rssi===null?'RSSI: 未取得':'RSSI: '+d.rssi+' dBm');
+}
+async function scanBluetooth(){
+  if(!navigator.bluetooth){log('このブラウザはWeb Bluetooth非対応');$('btDevices').textContent='Bluetooth: このブラウザでは利用できません';return;}
+  try{
+    log('Bluetooth機器を選択してください');
+    const device=await navigator.bluetooth.requestDevice({acceptAllDevices:true});
+    let d=devices.find(x=>x.id===device.id);
+    if(!d){
+      d={id:device.id,name:device.name||'名称不明',rssi:null,row:null};devices.push(d);
+      if(devices.length===1)$('btDevices').textContent='';
+      d.row=document.createElement('div');d.row.className='device-item';$('btDevices').appendChild(d.row);updateDevice(d);
+    }
+    if(typeof device.watchAdvertisements==='function'){
+      device.addEventListener('advertisementreceived',ev=>{if(typeof ev.rssi==='number'){d.rssi=ev.rssi;updateDevice(d);log(d.name+' RSSI '+ev.rssi+' dBm（距離ではありません）');}});
+      await device.watchAdvertisements();log('広告スキャン開始');
+    }else log('このブラウザではRSSI広告スキャン非対応。機器名を表示します');
+  }catch(e){log('Bluetooth: '+(e.message||e.name));}
+}
+function resetDisplay(){
+  sweepAngle=0;
+  ['heading','compass','compassBig','motion','lat','lon','alt','speed'].forEach(id=>$(id).textContent='---');
+  $('compassDirection').textContent='方位センサー待機中';$('compassRing').style.transform='rotate(0deg)';
+  $('log').textContent='[SYSTEM] 表示をリセットしました。\n';logCount=0;$('logcount').textContent='00';log('リセット完了');
+}
+$('start').addEventListener('click',startSensors);
+$('stop').addEventListener('click',stopSensors);
+$('reset').addEventListener('click',resetDisplay);
+$('btScan').addEventListener('click',scanBluetooth);
+setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString('ja-JP'),500);
+draw();
+window.addEventListener('pagehide',()=>{if(watchId!==null)navigator.geolocation.clearWatch(watchId);if(frameId)cancelAnimationFrame(frameId);});
+log('画面とボタンの初期化完了');
+})();
 </script></body></html>
